@@ -1,61 +1,130 @@
-# Demo Devices Template
+# LiteLLM
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Watch your self-hosted LiteLLM Proxy, the gateway that gives one
+OpenAI-compatible address to many LLM providers, from Gladys: is it up, what
+did it cost today and this month, how far are your keys and teams from their
+budget, and which models stopped answering.
+
+This integration only **supervises** the gateway. Gladys keeps its own AI
+providers (OpenAI, Mistral, Ollama…): nothing here sends your conversations
+through LiteLLM.
+
+Tested against a real LiteLLM Proxy 1.112.1 (PostgreSQL database, a mock model
+and a model pointing to a closed port): spend, budgets crossed, a model going
+down, a wrong key, a key without admin rights, a proxy without database, a
+proxy paused and a closed port. Feedback and bug reports are welcome on
+[GitHub](https://github.com/guim31/gladys-litellm/issues).
 
 ## What you get
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+- **A gateway device**: online, LiteLLM version, spend today, this month and
+  over the last 30 days, number of models, healthy and unhealthy models.
+- **One device per key or team followed**: its spend and, when it has one, its
+  max budget, the budget left and the share used (in percent).
+- Two **scene triggers**: "LiteLLM model unhealthy" and "LiteLLM budget
+  threshold reached".
+- A **scene action**, "Read LiteLLM spend", for a weekly message or a condition.
+- A **dashboard widget**, "LiteLLM", with the gateway, the spend, the models
+  down and the budgets.
+
+Amounts are in US dollars: LiteLLM counts every spend in dollars.
+
+## Requirements
+
+- LiteLLM Proxy reachable from Gladys over the network: not `localhost`, the
+  integration runs in its own container.
+- A **database** for the proxy (`DATABASE_URL`, PostgreSQL): LiteLLM keeps the
+  spend, the keys and the teams there. Without one, only the online state, the
+  version and the models are shown.
+- An **admin key**. Best: create a user with the `proxy_admin_viewer` role
+  (read-only) in the admin interface (Internal users → Add user), then a key for
+  that user. The master key works too, but it can change everything.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+- **Address**: the address of the proxy, with its port, e.g.
+  `http://192.168.1.20:4000`. The address of the admin interface (`/ui`) or of
+  the OpenAI-compatible base (`/v1`) is accepted too.
+- **Admin key**: see above. It is only sent to the proxy, and never logged.
+- **Keys and teams to follow**: their aliases or ids, separated by commas (20
+  at most). A key can be written as its alias, its short name (`sk-...abcd`) or
+  the start of its hash. Empty: every key and every team that has a max budget.
+- **Spend refresh interval**: from 1 minute to 1 hour (5 minutes by default).
+  Six light requests each time; no model is called.
+- **Model health check**: never, every 15 minutes, every hour (default) or
+  every 6 hours. See "Costs and limits".
+- **Language of the names**: the language of the names of the new devices and
+  features, and of the messages of the scenes.
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+**Test the connection** reads the proxy at once and tells its version, the
+models, the spend, the keys and teams found, the entries of the follow list
+that match nothing, and the last health check.
 
-## Actions
+## Devices
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+Open the **Discover** tab of the integration and add the devices you want.
+
+| Device             | Features                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------- |
+| LiteLLM            | Online, Version, Spend today, Spend this month, Spend over 30 days, Models, Healthy and Unhealthy models |
+| LiteLLM key / team | Spend, and with a budget: Max budget, Budget left, Budget used (%)                                       |
+
+Days and months are the days of the LiteLLM spend logs (UTC). The spend of a
+key or team is the one LiteLLM shows: since its creation, or since its last
+budget reset when it has a budget duration. A key or team that gets a budget
+later is offered with its new features in the Discover tab ("Update").
 
 ## Scenes
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+### Triggers
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+- **LiteLLM model unhealthy**: a model that answered fails the health check.
+  Once per failure, never at the first check after the integration starts.
+  Filter: the model name (empty: any). Variables: model, provider model, error.
+- **LiteLLM budget threshold reached**: the spend of a key or team followed
+  reaches 50, 80, 90 or 100 % of its max budget. Once per crossing, never at the
+  first reading; again after a budget reset. Filters: the key or team, the
+  threshold. Variables: key or team, threshold, budget used, spend, max budget.
+
+To react to the gateway going offline, use the "Online" feature of the
+LiteLLM device in a device trigger.
+
+### Actions
+
+- **Read LiteLLM spend**: reads the proxy now and returns the spend today, this
+  month and over 30 days, and, when a key or team is chosen, its spend, max
+  budget, budget left and budget used. Example: every Monday, send "LiteLLM:
+  `spend_month` $ this month". It fails, with the reason, when the proxy cannot
+  be read.
 
 ## Dashboard
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+The **LiteLLM** widget shows the spend today and this month, the number of
+models down, the gateway (online, version), the models down by name, and the
+budget of every key and team followed (or the ones chosen), in green, orange
+from 80 % and red from 100 %. Each block can be hidden in the widget settings,
+and so can the **Refresh** button.
+
+## Costs and limits
+
+- **A health check calls every model**: LiteLLM sends a short request to each
+  one, which costs a little on paid providers. Choose a slow interval, or
+  "Never". If the proxy runs `background_health_checks: true`, the integration
+  reads its last result instead, at no cost.
+- The spend over 30 days and per day comes from LiteLLM's 30-day view: there is
+  no all-time total of the gateway.
+- At most 20 keys and teams are followed. 10 000 keys are read at most.
+- Read-only: the integration never changes anything in LiteLLM.
+- Not affiliated with BerriAI or the LiteLLM project.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **"This key is not an admin one"**: the key is a plain virtual key. Use a key
+  of a `proxy_admin_viewer` user, or the master key.
+- **"LiteLLM has no database"**: set `DATABASE_URL` on the proxy to see spend,
+  keys and teams.
+- **"This address does not answer like LiteLLM Proxy"**: check the port (4000
+  by default) and the path, if the proxy is behind a reverse proxy.
+- **A key or team is missing**: "Test the connection" lists the entries of the
+  follow list that match nothing; check the alias.
+- More details in the logs of the integration (`LOG_LEVEL=debug`).

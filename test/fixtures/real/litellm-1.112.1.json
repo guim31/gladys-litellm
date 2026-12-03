@@ -1,0 +1,225 @@
+{
+  "source": "LiteLLM Proxy 1.112.1 (pip litellm[proxy], PostgreSQL 16), captured 2026-12-03 from a throwaway test instance: one mock model (mock_response), one model pointing to a closed port, a team \"Family\" with a budget, keys \"gladys-home\" (budget, in the team) and \"no-budget\", and a proxy_admin_viewer user key. Trimmed to the fields the integration reads; addresses replaced by documentation ones.",
+  "readiness_details": {
+    "status": "healthy",
+    "db": "connected",
+    "litellm_version": "1.112.1"
+  },
+  "model_info": {
+    "data": [
+      {
+        "model_name": "mock-gpt",
+        "litellm_params": {
+          "model": "openai/gpt-4o-mini"
+        },
+        "model_info": {
+          "id": "0233cbf8d35de73e5f01daa848809187188ffd166781b9f5cd2209d190050369"
+        }
+      },
+      {
+        "model_name": "broken-model",
+        "litellm_params": {
+          "model": "openai/gpt-4o"
+        },
+        "model_info": {
+          "id": "c6de0807f4d67e180317cf7d4bf11c72240b90c9cf23384132eb5a5cd5b22047"
+        }
+      }
+    ]
+  },
+  "global_spend": {
+    "spend": 4.23e-5,
+    "max_budget": 0.0
+  },
+  "global_spend_logs": [
+    {
+      "date": "2026-12-03",
+      "spend": 4.23e-5
+    }
+  ],
+  "key_list": {
+    "keys": [
+      {
+        "token": "2981ce3ad3e4ef1f9e7172ef09870e7fc632953aa82830e8ed66aedacc34fca4",
+        "key_name": "sk-...fwfQ",
+        "key_alias": null,
+        "spend": 0.0,
+        "max_budget": null,
+        "team_id": null,
+        "user_id": "gladys-viewer",
+        "budget_duration": null,
+        "budget_reset_at": null,
+        "blocked": null,
+        "expires": null
+      },
+      {
+        "token": "5557d3c46f5def7638ec743bf911e2b6e9f738d8dfb410309b2075beef3a0ed5",
+        "key_name": "sk-...tUlQ",
+        "key_alias": "viewer",
+        "spend": 0.0,
+        "max_budget": null,
+        "team_id": null,
+        "user_id": null,
+        "budget_duration": null,
+        "budget_reset_at": null,
+        "blocked": null,
+        "expires": null
+      },
+      {
+        "token": "1bc100c891112e455e1119b0a3cebaba0d1ac59a48e2424aa81db1ffb3eae2c4",
+        "key_name": "sk-...CJTA",
+        "key_alias": "no-budget",
+        "spend": 1.35e-5,
+        "max_budget": null,
+        "team_id": null,
+        "user_id": null,
+        "budget_duration": null,
+        "budget_reset_at": null,
+        "blocked": null,
+        "expires": null
+      },
+      {
+        "token": "e9ff85e34f11c473441f3b340a1fe2e61676f43632bf3596390aaad2b86f9b79",
+        "key_name": "sk-..._3CQ",
+        "key_alias": "gladys-home",
+        "spend": 2.88e-5,
+        "max_budget": 0.001,
+        "team_id": "443c9284-776b-4251-96e3-600665757288",
+        "user_id": null,
+        "budget_duration": null,
+        "budget_reset_at": null,
+        "blocked": null,
+        "expires": null
+      }
+    ],
+    "total_count": 4,
+    "current_page": 1,
+    "total_pages": 1
+  },
+  "team_list": [
+    {
+      "team_id": "443c9284-776b-4251-96e3-600665757288",
+      "team_alias": "Family",
+      "spend": 2.88e-5,
+      "max_budget": 0.002,
+      "budget_duration": null,
+      "budget_reset_at": null,
+      "blocked": false
+    }
+  ],
+  "health": {
+    "healthy_endpoints": [
+      {
+        "model": "openai/gpt-4o-mini",
+        "model_id": "0233cbf8d35de73e5f01daa848809187188ffd166781b9f5cd2209d190050369"
+      }
+    ],
+    "unhealthy_endpoints": [
+      {
+        "api_base": "http://192.0.2.10:9/v1",
+        "model": "openai/gpt-4o",
+        "error": "litellm.InternalServerError: InternalServerError: OpenAIException - Connection error.",
+        "raw_request_typed_dict": {
+          "raw_request_api_base": "http://192.0.2.10:9/v1/",
+          "raw_request_body": {
+            "model": "gpt-4o",
+            "messages": [
+              {
+                "role": "user",
+                "content": "What's 1 + 1?"
+              }
+            ],
+            "max_tokens": 16,
+            "extra_body": {}
+          },
+          "raw_request_headers": {
+            "Authorization": "Be****ey"
+          },
+          "error": null
+        },
+        "model_id": "c6de0807f4d67e180317cf7d4bf11c72240b90c9cf23384132eb5a5cd5b22047",
+        "exception_status": 500
+      }
+    ],
+    "healthy_count": 1,
+    "unhealthy_count": 1
+  },
+  "errors": {
+    "bad_key": {
+      "status": 401,
+      "body": {
+        "error": {
+          "message": "Authentication Error, Invalid API key provided.",
+          "type": "token_not_found_in_db",
+          "param": "key",
+          "code": "401"
+        }
+      }
+    },
+    "not_a_key": {
+      "status": 401,
+      "body": {
+        "error": {
+          "message": "LiteLLM Virtual Key expected. Received=****, expected to start with 'sk-'.",
+          "type": "auth_error",
+          "param": null,
+          "code": "401"
+        }
+      }
+    },
+    "not_admin": {
+      "status": 401,
+      "body": {
+        "error": {
+          "message": "Authentication Error, Only proxy admin can be used to generate, delete, update info for new keys/users/teams. Route=/global/spend. Your role=unknown. Your user_id=*******",
+          "type": "auth_error",
+          "param": null,
+          "code": "401"
+        }
+      }
+    },
+    "no_database": {
+      "/global/spend": {
+        "status": 500,
+        "body": {
+          "error": {
+            "message": "{'error': 'No db connected'}",
+            "type": "internal_error",
+            "param": null,
+            "code": "500"
+          }
+        }
+      },
+      "/global/spend/logs": {
+        "status": 500,
+        "body": {
+          "error": {
+            "message": "Prisma Client is not initialized",
+            "type": "internal_error",
+            "param": null,
+            "code": "500"
+          }
+        }
+      },
+      "/key/list": {
+        "status": 500,
+        "body": {
+          "error": {
+            "message": "Database not connected",
+            "type": "internal_server_error",
+            "param": null,
+            "code": "500"
+          }
+        }
+      },
+      "/team/list": {
+        "status": 500,
+        "body": {
+          "detail": {
+            "error": "DB not connected. This endpoint needs a database; set DATABASE_URL to a PostgreSQL connection string (postgresql://...) to enable it."
+          }
+        }
+      }
+    }
+  }
+}

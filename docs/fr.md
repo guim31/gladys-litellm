@@ -1,67 +1,141 @@
-# Template de démonstration
+# LiteLLM
 
-Ceci est la documentation utilisateur de l'intégration. Gladys ré-héberge ce
-fichier et affiche un lien **Documentation** permanent vers lui dans l'écran
-de configuration (dans la langue de l'utilisateur, avec l'anglais en repli) —
-c'est au moment de configurer que l'utilisateur en a le plus besoin. Gardez
-les courtes indications d'accueil dans les blocs `section` du `config_schema`
-du manifest ; mettez ici le pas-à-pas détaillé (captures d'écran, dépannage…).
+Surveillez depuis Gladys votre LiteLLM Proxy auto-hébergé, la passerelle qui
+donne une seule adresse compatible OpenAI à de nombreux fournisseurs de LLM :
+est-il en ligne, combien a-t-il coûté aujourd'hui et ce mois-ci, où en sont vos
+clés et équipes de leur budget, et quels modèles ne répondent plus.
+
+Cette intégration ne fait que **superviser** la passerelle. Gladys garde ses
+propres fournisseurs d'IA (OpenAI, Mistral, Ollama…) : rien ici ne fait passer
+vos conversations par LiteLLM.
+
+Testée contre un vrai LiteLLM Proxy 1.112.1 (base PostgreSQL, un modèle factice
+et un modèle pointant vers un port fermé) : dépenses, budgets franchis, modèle
+qui tombe en panne, mauvaise clé, clé sans droits d'administration, proxy sans
+base de données, proxy suspendu et port fermé. Retours et signalements de bugs
+bienvenus sur [GitHub](https://github.com/guim31/gladys-litellm/issues).
 
 ## Ce que vous obtenez
 
-Six appareils de démonstration apparaissent après l'installation : une
-station météo (vraies données Open-Meteo), un interrupteur, une lampe
-variable, une prise connectée avec mesure de puissance, un détecteur de
-mouvement et une caméra.
+- **Un appareil passerelle** : en ligne, version de LiteLLM, dépense
+  aujourd'hui, ce mois-ci et sur les 30 derniers jours, nombre de modèles,
+  modèles sains et en panne.
+- **Un appareil par clé ou équipe suivie** : sa dépense et, si elle en a un, son
+  budget max, le budget restant et la part consommée (en pourcentage).
+- Deux **déclencheurs de scène** : « Modèle LiteLLM en panne » et « Seuil de
+  budget LiteLLM atteint ».
+- Une **action de scène**, « Lire les dépenses LiteLLM », pour un message
+  hebdomadaire ou une condition.
+- Un **widget de tableau de bord**, « LiteLLM », avec la passerelle, les
+  dépenses, les modèles en panne et les budgets.
+
+Les montants sont en dollars américains : LiteLLM compte toutes les dépenses en
+dollars.
+
+## Prérequis
+
+- LiteLLM Proxy joignable depuis Gladys par le réseau : pas `localhost`,
+  l'intégration tourne dans son propre conteneur.
+- Une **base de données** pour le proxy (`DATABASE_URL`, PostgreSQL) : LiteLLM y
+  garde les dépenses, les clés et les équipes. Sans elle, seuls l'état en ligne,
+  la version et les modèles sont affichés.
+- Une **clé d'administration**. Idéal : créez un utilisateur au rôle
+  `proxy_admin_viewer` (lecture seule) dans l'interface d'administration
+  (Internal users → Add user), puis une clé pour cet utilisateur. La clé maître
+  fonctionne aussi, mais elle peut tout modifier.
 
 ## Configuration
 
-1. Ouvrez l'onglet **Configuration** de l'intégration.
-2. Renseignez la **latitude** et la **longitude** que la station météo de
-   démonstration doit observer (Paris par défaut), et choisissez votre unité
-   de température. L'**intervalle de rafraîchissement** règle la fréquence
-   de lecture de la station météo et de la puissance de la prise : toutes
-   les 5 minutes par défaut, toutes les minutes au plus.
-3. Enregistrez : les appareils apparaissent dans l'onglet **Découverte**,
-   prêts à être ajoutés.
+- **Adresse** : l'adresse du proxy, avec son port, ex.
+  `http://192.168.1.20:4000`. L'adresse de l'interface d'administration (`/ui`)
+  ou de la base compatible OpenAI (`/v1`) est acceptée aussi.
+- **Clé d'administration** : voir plus haut. Elle n'est envoyée qu'au proxy, et
+  jamais écrite dans les journaux.
+- **Clés et équipes à suivre** : leurs alias ou identifiants, séparés par des
+  virgules (20 au plus). Une clé s'écrit par son alias, son nom court
+  (`sk-...abcd`) ou le début de son empreinte. Vide : chaque clé et chaque équipe
+  qui a un budget max.
+- **Intervalle de lecture des dépenses** : de 1 minute à 1 heure (5 minutes par
+  défaut). Six requêtes légères à chaque fois ; aucun modèle n'est appelé.
+- **Contrôle de santé des modèles** : jamais, toutes les 15 minutes, toutes les
+  heures (par défaut) ou toutes les 6 heures. Voir « Coûts et limites ».
+- **Langue des noms** : la langue des noms des nouveaux appareils et
+  fonctionnalités, et des messages des scènes.
 
-Le réglage **Préférer la connexion locale** pilote la prise de
-démonstration : elle affiche en badge le canal réellement utilisé (local ou
-cloud), avec un point orange quand elle fonctionne en mode dégradé (local
-refusé, bascule cloud).
+**Tester la connexion** lit le proxy aussitôt et donne sa version, les modèles,
+les dépenses, les clés et équipes trouvées, les entrées de la liste de suivi
+qui ne correspondent à rien, et le dernier contrôle de santé.
 
-## Actions
+## Appareils
 
-- **Tester le fournisseur météo** — effectue une requête en direct vers
-  Open-Meteo et affiche la température et l'humidité actuelles sous le
-  bouton.
-- **Identifier un appareil** — choisissez un de vos appareils dans la liste
-  et il se signale (la lampe de démonstration « clignote » dans les logs).
+Ouvrez l'onglet **Découverte** de l'intégration et ajoutez les appareils voulus.
+
+| Appareil             | Fonctionnalités                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| LiteLLM              | En ligne, Version, Dépense aujourd'hui, du mois, sur 30 jours, Modèles, Modèles sains et en panne |
+| Clé / équipe LiteLLM | Dépense, et avec un budget : Budget max, Budget restant, Budget consommé (%)                      |
+
+Les jours et les mois sont ceux des journaux de dépenses de LiteLLM (UTC). La
+dépense d'une clé ou d'une équipe est celle qu'affiche LiteLLM : depuis sa
+création, ou depuis la dernière remise à zéro de son budget quand elle a une
+durée de budget. Une clé ou équipe qui reçoit un budget plus tard est proposée
+avec ses nouvelles fonctionnalités dans l'onglet Découverte (« Mettre à
+jour »).
 
 ## Scènes
 
-L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1
-ou plus récent), dans la catégorie **Intégrations** :
+### Déclencheurs
 
-- **Mouvement détecté** (déclencheur) — lance la scène quand un détecteur
-  de démonstration voit bouger quelque chose. Choisissez éventuellement le
-  détecteur et ce qui a bougé (personne, animal) ; laissés vides, toute
-  détection correspond. Les actions suivantes peuvent lire ce qui a bougé
-  avec `{{triggerEvent.data.target}}`.
-- **Identifier un appareil** (action) — fait se signaler l'appareil choisi.
-  Elle indique si l'appareil a pu se signaler, pour que les actions
-  suivantes puissent en dépendre.
+- **Modèle LiteLLM en panne** : un modèle qui répondait échoue au contrôle de
+  santé. Une fois par panne, jamais au premier contrôle après le démarrage de
+  l'intégration. Filtre : le nom du modèle (vide : tous). Variables : modèle,
+  modèle du fournisseur, erreur.
+- **Seuil de budget LiteLLM atteint** : la dépense d'une clé ou équipe suivie
+  atteint 50, 80, 90 ou 100 % de son budget max. Une fois par franchissement,
+  jamais à la première lecture ; de nouveau après une remise à zéro du budget.
+  Filtres : la clé ou l'équipe, le seuil. Variables : clé ou équipe, seuil,
+  budget consommé, dépense, budget max.
+
+Pour réagir à la passerelle hors ligne, utilisez la fonctionnalité « En ligne »
+de l'appareil LiteLLM dans un déclencheur d'appareil.
+
+### Actions
+
+- **Lire les dépenses LiteLLM** : lit le proxy maintenant et renvoie la dépense
+  du jour, du mois et sur 30 jours, et, si une clé ou équipe est choisie, sa
+  dépense, son budget max, son budget restant et la part consommée. Exemple :
+  chaque lundi, envoyer « LiteLLM : `spend_month` $ ce mois-ci ». Elle échoue,
+  avec la raison, quand le proxy ne peut pas être lu.
 
 ## Tableau de bord
 
-Ajoutez le widget **État de la démo** à un tableau de bord : il affiche en
-direct la température de la station météo et la puissance de la prise du
-bureau, la connexion utilisée par la prise (en orange si dégradée) et la
-position observée. Son bouton **Identifier la lampe** fait se signaler la
-lampe de démonstration.
+Le widget **LiteLLM** affiche la dépense du jour et du mois, le nombre de
+modèles en panne, la passerelle (en ligne, version), les modèles en panne par
+leur nom, et le budget de chaque clé et équipe suivie (ou de celles choisies),
+en vert, en orange dès 80 % et en rouge dès 100 %. Chaque bloc peut être masqué
+dans les réglages du widget, de même que le bouton **Actualiser**.
+
+## Coûts et limites
+
+- **Un contrôle de santé appelle chaque modèle** : LiteLLM envoie une courte
+  requête à chacun, ce qui coûte un peu chez les fournisseurs payants. Choisissez
+  un intervalle lent, ou « Jamais ». Si le proxy a
+  `background_health_checks: true`, l'intégration lit son dernier résultat à la
+  place, sans coût.
+- La dépense sur 30 jours et par jour vient de la vue sur 30 jours de LiteLLM :
+  la passerelle n'a pas de total depuis l'origine.
+- 20 clés et équipes au plus sont suivies. 10 000 clés au plus sont lues.
+- Lecture seule : l'intégration ne modifie jamais rien dans LiteLLM.
+- Sans lien avec BerriAI ni avec le projet LiteLLM.
 
 ## Dépannage
 
-L'intégration journalise tout ce qu'elle fait : consultez les logs de
-l'intégration depuis l'interface Gladys (ou `docker logs` sur l'hôte) avec
-`LOG_LEVEL=debug` pour le détail complet.
+- **« Cette clé n'est pas d'administration »** : c'est une simple clé virtuelle.
+  Utilisez une clé d'un utilisateur `proxy_admin_viewer`, ou la clé maître.
+- **« LiteLLM n'a pas de base de données »** : réglez `DATABASE_URL` sur le proxy
+  pour voir dépenses, clés et équipes.
+- **« Cette adresse ne répond pas comme LiteLLM Proxy »** : vérifiez le port
+  (4000 par défaut) et le chemin, si le proxy est derrière un proxy inverse.
+- **Une clé ou équipe manque** : « Tester la connexion » liste les entrées de la
+  liste de suivi qui ne correspondent à rien ; vérifiez l'alias.
+- Plus de détails dans les journaux de l'intégration (`LOG_LEVEL=debug`).

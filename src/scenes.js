@@ -1,41 +1,41 @@
 // -----------------------------------------------------------------------------
-// Scene actions (SDK v0.14+, Gladys 5.1+).
+// Scene action (manifest `scene_actions`, Gladys 5.1+): `get_spend`.
 //
-// A scene action is an OPERATION a scene author places in a scene, with
-// parameters and a result: "identify this device", "take a snapshot", "clean
-// these rooms". Each one is declared in the manifest `scene_actions` field
-// (key, label, `fields` in the config_schema grammar, scalar `outputs`) and
-// handled here, keyed by that same `key`; index.js registers every entry with
-// `gladys.onSceneAction(key, ...)`.
-//
-// Scene TRIGGERS are the other direction ("this happened"): they are fired by
-// the device that observes the event, see src/devices/motionSensor.js.
-//
-// The rules that matter:
-//   - `fields` arrive RESOLVED: scene variables substituted, defaults applied,
-//     validated by the core; a `"source": "devices"` field is the chosen
-//     device external_id;
-//   - resolve an object of the declared `outputs` (scalars only), readable by
-//     the following actions of the scene, or `undefined` for none. Keys not
-//     declared in the manifest are dropped by the core;
-//   - throwing fails THIS action only: the scene logs it and continues. A
-//     scene action is never a condition: return an output and let the scene
-//     author gate on it;
-//   - never fire a scene event as a consequence of a received action: a scene
-//     bound to that event would loop through the integration.
+// The use case: a weekly message "LiteLLM: {{spend_month}} $ this month", or
+// a condition on the budget left of a key before a costly automation. The
+// action reads LiteLLM now, then returns the spend of the gateway and, when a
+// key or team device is chosen, its budget. Read-only: it changes nothing in
+// LiteLLM, and fires no scene event (no loop through a scene).
 // -----------------------------------------------------------------------------
 
-import { createLogger } from '@gladysassistant/integration-sdk';
-import { signalDevice } from './devices/index.js';
+import { roundAmount, usedPercent } from './devices.js';
+import { ACTION_TEXT, ActionFailure, errorText } from './texts.js';
+import { ERROR_KINDS } from './litellm.js';
 
-const logger = createLogger({ name: 'scenes' });
+async function getSpend(hub, { fields }) {
+  const device = typeof fields.device === 'string' ? fields.device.trim() : '';
+  await hub.readNow();
+  if (hub.noDatabase) {
+    throw new ActionFailure(errorText(ERROR_KINDS.NO_DATABASE));
+  }
+  const gateway = hub.gateway;
+  const outputs = {
+    spend_today: gateway.spendToday ?? 0,
+    spend_month: gateway.spendMonth ?? 0,
+    spend_30_days: gateway.spend30Days ?? 0,
+  };
+  if (!device) return outputs;
+  const item = hub.itemOfDevice(device);
+  if (!item) throw new ActionFailure(ACTION_TEXT.unknownDevice);
+  outputs.spend = roundAmount(item.spend);
+  if (item.maxBudget !== null) {
+    outputs.max_budget = roundAmount(item.maxBudget);
+    outputs.remaining = roundAmount(item.maxBudget - item.spend);
+    outputs.percent = usedPercent(item.spend, item.maxBudget);
+  }
+  return outputs;
+}
 
 export const SCENE_ACTIONS = {
-  // The ack is awaited under the action's `timeout_seconds` (15 s in the
-  // manifest), counted from the moment the scene reaches the action.
-  async identify_device(gladys, { fields, config }) {
-    logger.info(`Scene action identify_device <- ${fields.device}`);
-    const signalled = await signalDevice(gladys, fields.device, config);
-    return { signalled };
-  },
+  get_spend: getSpend,
 };
