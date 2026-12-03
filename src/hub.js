@@ -162,7 +162,7 @@ export class LiteLlmHub {
     // The same proxy keeps its last health check: a new one calls every
     // model (a cost), not worth paying for a language change or a restart
     // of Gladys.
-    const health = sameProxy ? this.health : null;
+    const health = sameProxy && config.healthIntervalMs > 0 ? this.health : null;
     this.generation += 1;
     this.resetReadings();
     this.health = health;
@@ -508,7 +508,7 @@ export class LiteLlmHub {
           logger.warn(`Model ${this.modelName(endpoint)} is unhealthy`);
           // Not at the first check: a model already down when the
           // integration starts is not news.
-          if (!first) {
+          if (!first && generation === this.generation) {
             await this.event(TRIGGERS.MODEL_UNHEALTHY, {
               model: this.modelName(endpoint),
               deployment: endpoint.model,
@@ -517,6 +517,7 @@ export class LiteLlmHub {
           }
         }
       }
+      if (generation !== this.generation) return;
       this.health = {
         healthy: endpoints.filter((endpoint) => endpoint.healthy).length,
         unhealthy: endpoints.filter((endpoint) => !endpoint.healthy).length,

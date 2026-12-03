@@ -398,6 +398,9 @@ test('a reconfiguration of the same proxy does not pay for a new health check', 
   assert.equal(world.hub.health.unhealthy, 1);
   await world.fake.configUpdated({ ...BASE_CONFIG, url: 'http://192.0.2.10:4000/ui' });
   assert.equal(checks(), 1, 'same address once normalized');
+  // Turned off: the last result is forgotten, not shown for ever.
+  await world.fake.configUpdated({ ...BASE_CONFIG, health_interval: '0' });
+  assert.equal(world.hub.health, null);
 });
 
 test('a read or a health check started before a reconfiguration is dropped', async (t) => {
