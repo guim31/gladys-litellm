@@ -1,177 +1,696 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "LiteLLM",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Watch your LiteLLM Proxy: spend, budgets of keys and teams, models down.",
+    "fr": "Surveillez votre LiteLLM Proxy : dépenses, budgets des clés et équipes, modèles en panne.",
+    "de": "Überwache deinen LiteLLM Proxy: Ausgaben, Budgets von Schlüsseln und Teams, gestörte Modelle.",
+    "es": "Supervise su LiteLLM Proxy: gastos, presupuestos de claves y equipos, modelos con fallos."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-litellm:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-litellm/main/cover.png",
+  "categories": ["servers", "assistants"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your LiteLLM Proxy",
+        "fr": "Votre LiteLLM Proxy",
+        "de": "Dein LiteLLM Proxy",
+        "es": "Su LiteLLM Proxy"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Supervision only: Gladys keeps its own AI providers. Enter the address of the proxy and an admin key, then add the devices from the Discover tab.",
+        "fr": "Supervision seulement : Gladys garde ses propres fournisseurs d'IA. Saisissez l'adresse du proxy et une clé d'administration, puis ajoutez les appareils depuis l'onglet Découverte.",
+        "de": "Nur Überwachung: Gladys behält seine eigenen KI-Anbieter. Gib die Adresse des Proxys und einen Admin-Schlüssel ein und füge dann die Geräte im Tab „Entdecken“ hinzu.",
+        "es": "Solo supervisión: Gladys conserva sus propios proveedores de IA. Introduzca la dirección del proxy y una clave de administración, después añada los dispositivos desde la pestaña Descubrir."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-litellm/blob/main/docs/en.md",
+          "label": {
+            "en": "Setup guide",
+            "fr": "Guide d'installation",
+            "de": "Installationsanleitung",
+            "es": "Guía de instalación"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
+      "key": "url",
+      "type": "string",
       "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "label": {
+        "en": "Address",
+        "fr": "Adresse",
+        "de": "Adresse",
+        "es": "Dirección"
+      },
+      "description": {
+        "en": "Address of the proxy as seen from Gladys (not localhost), with its port.",
+        "fr": "Adresse du proxy vue depuis Gladys (pas localhost), avec son port.",
+        "de": "Adresse des Proxys, von Gladys aus gesehen (nicht localhost), mit Port.",
+        "es": "Dirección del proxy vista desde Gladys (no localhost), con su puerto."
+      },
+      "placeholder": {
+        "en": "e.g. http://192.168.1.20:4000",
+        "fr": "ex. http://192.168.1.20:4000",
+        "de": "z. B. http://192.168.1.20:4000",
+        "es": "p. ej. http://192.168.1.20:4000"
+      }
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
+      "key": "api_key",
+      "type": "secret",
       "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "label": {
+        "en": "Admin key",
+        "fr": "Clé d'administration",
+        "de": "Admin-Schlüssel",
+        "es": "Clave de administración"
+      },
+      "description": {
+        "en": "Best: a key of a user with the proxy_admin_viewer role (read-only). The master key works too.",
+        "fr": "Idéal : une clé d'un utilisateur au rôle proxy_admin_viewer (lecture seule). La clé maître fonctionne aussi.",
+        "de": "Am besten: ein Schlüssel eines Benutzers mit der Rolle proxy_admin_viewer (nur lesen). Der Master-Key geht auch.",
+        "es": "Lo mejor: una clave de un usuario con el rol proxy_admin_viewer (solo lectura). La clave maestra también funciona."
+      }
     },
     {
-      "key": "unit",
+      "key": "follow",
+      "type": "string",
+      "required": false,
+      "label": {
+        "en": "Keys and teams to follow",
+        "fr": "Clés et équipes à suivre",
+        "de": "Zu verfolgende Schlüssel und Teams",
+        "es": "Claves y equipos que seguir"
+      },
+      "description": {
+        "en": "Aliases or ids, separated by commas (20 at most). Empty: every key and team that has a budget.",
+        "fr": "Alias ou identifiants, séparés par des virgules (20 au plus). Vide : chaque clé et équipe qui a un budget.",
+        "de": "Aliase oder IDs, durch Kommas getrennt (höchstens 20). Leer: jeder Schlüssel und jedes Team mit Budget.",
+        "es": "Alias o identificadores, separados por comas (20 como máximo). Vacío: cada clave y equipo con presupuesto."
+      },
+      "placeholder": {
+        "en": "e.g. gladys, Family",
+        "fr": "ex. gladys, Famille",
+        "de": "z. B. gladys, Familie",
+        "es": "p. ej. gladys, Familia"
+      }
+    },
+    {
+      "key": "poll_interval",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
       "required": false,
-      "default": "celsius",
+      "default": "300",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+        {
+          "value": "60",
+          "label": {
+            "en": "1 minute",
+            "fr": "1 minute",
+            "de": "1 Minute",
+            "es": "1 minuto"
+          }
+        },
+        {
+          "value": "300",
+          "label": {
+            "en": "5 minutes",
+            "fr": "5 minutes",
+            "de": "5 Minuten",
+            "es": "5 minutos"
+          }
+        },
+        {
+          "value": "900",
+          "label": {
+            "en": "15 minutes",
+            "fr": "15 minutes",
+            "de": "15 Minuten",
+            "es": "15 minutos"
+          }
+        },
+        {
+          "value": "3600",
+          "label": {
+            "en": "1 hour",
+            "fr": "1 heure",
+            "de": "1 Stunde",
+            "es": "1 hora"
+          }
+        }
+      ],
+      "label": {
+        "en": "Spend refresh interval",
+        "fr": "Intervalle de lecture des dépenses",
+        "de": "Intervall für Ausgaben",
+        "es": "Intervalo de lectura de gastos"
+      },
+      "description": {
+        "en": "How often spend, keys and teams are read: six light requests, no model called.",
+        "fr": "Fréquence de lecture des dépenses, clés et équipes : six requêtes légères, aucun modèle appelé.",
+        "de": "Wie oft Ausgaben, Schlüssel und Teams gelesen werden: sechs leichte Anfragen, kein Modell aufgerufen.",
+        "es": "Con qué frecuencia se leen gastos, claves y equipos: seis solicitudes ligeras, ningún modelo llamado."
+      }
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
-      "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
-      },
+      "key": "health_interval",
+      "type": "select",
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "3600",
+      "options": [
+        {
+          "value": "0",
+          "label": {
+            "en": "Never",
+            "fr": "Jamais",
+            "de": "Nie",
+            "es": "Nunca"
+          }
+        },
+        {
+          "value": "900",
+          "label": {
+            "en": "15 minutes",
+            "fr": "15 minutes",
+            "de": "15 Minuten",
+            "es": "15 minutos"
+          }
+        },
+        {
+          "value": "3600",
+          "label": {
+            "en": "1 hour",
+            "fr": "1 heure",
+            "de": "1 Stunde",
+            "es": "1 hora"
+          }
+        },
+        {
+          "value": "21600",
+          "label": {
+            "en": "6 hours",
+            "fr": "6 heures",
+            "de": "6 Stunden",
+            "es": "6 horas"
+          }
+        }
+      ],
+      "label": {
+        "en": "Model health check",
+        "fr": "Contrôle de santé des modèles",
+        "de": "Modellprüfung",
+        "es": "Control de estado de los modelos"
+      },
+      "description": {
+        "en": "Each check sends a short request to every model (a small cost), unless the proxy runs background_health_checks.",
+        "fr": "Chaque contrôle envoie une courte requête à chaque modèle (petit coût), sauf si le proxy a background_health_checks.",
+        "de": "Jede Prüfung schickt eine kurze Anfrage an jedes Modell (kleine Kosten), außer der Proxy nutzt background_health_checks.",
+        "es": "Cada control envía una breve solicitud a cada modelo (pequeño coste), salvo si el proxy usa background_health_checks."
+      }
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ],
+      "label": {
+        "en": "Language of the names",
+        "fr": "Langue des noms",
+        "de": "Sprache der Namen",
+        "es": "Idioma de los nombres"
+      },
+      "description": {
+        "en": "Names of the new devices and features (frozen once added), and scene messages.",
+        "fr": "Noms des nouveaux appareils et fonctionnalités (figés une fois ajoutés), et messages des scènes.",
+        "de": "Namen der neuen Geräte und Funktionen (nach dem Hinzufügen fest) und Szenenmeldungen.",
+        "es": "Nombres de los nuevos dispositivos y funciones (fijos una vez añadidos), y mensajes de escenas."
+      }
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "description": {
+        "en": "Reads the proxy now: version, models, spend, keys and teams found, and what is wrong.",
+        "fr": "Lit le proxy maintenant : version, modèles, dépenses, clés et équipes trouvées, et ce qui ne va pas.",
+        "de": "Liest den Proxy jetzt: Version, Modelle, Ausgaben, gefundene Schlüssel und Teams, und was nicht stimmt.",
+        "es": "Lee el proxy ahora: versión, modelos, gastos, claves y equipos encontrados, y lo que falla."
+      },
+      "timeout_seconds": 60
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "model_unhealthy",
+      "label": {
+        "en": "LiteLLM model unhealthy",
+        "fr": "Modèle LiteLLM en panne",
+        "de": "LiteLLM-Modell gestört",
+        "es": "Modelo de LiteLLM con fallos"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A model that answered fails the health check of the proxy. Once per failure.",
+        "fr": "Un modèle qui répondait échoue au contrôle de santé du proxy. Une fois par panne.",
+        "de": "Ein Modell, das antwortete, besteht die Prüfung des Proxys nicht mehr. Einmal pro Störung.",
+        "es": "Un modelo que respondía falla el control de estado del proxy. Una vez por fallo."
+      },
+      "fields": [
+        {
+          "key": "model",
+          "type": "string",
+          "required": false,
+          "label": {
+            "en": "Model (empty: any)",
+            "fr": "Modèle (vide : tous)",
+            "de": "Modell (leer: alle)",
+            "es": "Modelo (vacío: todos)"
+          },
+          "description": {
+            "en": "Its name in LiteLLM (model_name).",
+            "fr": "Son nom dans LiteLLM (model_name).",
+            "de": "Sein Name in LiteLLM (model_name).",
+            "es": "Su nombre en LiteLLM (model_name)."
+          },
+          "placeholder": {
+            "en": "e.g. gpt-4o",
+            "fr": "ex. gpt-4o",
+            "de": "z. B. gpt-4o",
+            "es": "p. ej. gpt-4o"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "model",
+          "type": "string",
+          "label": {
+            "en": "Model",
+            "fr": "Modèle",
+            "de": "Modell",
+            "es": "Modelo"
+          }
+        },
+        {
+          "key": "deployment",
+          "type": "string",
+          "label": {
+            "en": "Provider model",
+            "fr": "Modèle du fournisseur",
+            "de": "Anbietermodell",
+            "es": "Modelo del proveedor"
+          }
+        },
+        {
+          "key": "error",
+          "type": "string",
+          "label": {
+            "en": "Error",
+            "fr": "Erreur",
+            "de": "Fehler",
+            "es": "Error"
+          }
+        }
+      ]
+    },
+    {
+      "key": "budget_threshold",
+      "label": {
+        "en": "LiteLLM budget threshold reached",
+        "fr": "Seuil de budget LiteLLM atteint",
+        "de": "LiteLLM-Budgetschwelle erreicht",
+        "es": "Umbral de presupuesto de LiteLLM alcanzado"
+      },
+      "description": {
+        "en": "The spend of a key or team followed reaches 50, 80, 90 or 100 % of its max budget. Once per crossing.",
+        "fr": "La dépense d'une clé ou équipe suivie atteint 50, 80, 90 ou 100 % de son budget max. Une fois par franchissement.",
+        "de": "Die Ausgaben eines verfolgten Schlüssels oder Teams erreichen 50, 80, 90 oder 100 % des Budgets. Einmal pro Überschreitung.",
+        "es": "El gasto de una clave o equipo seguido alcanza el 50, 80, 90 o 100 % de su presupuesto máximo. Una vez por cruce."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "required": false,
+          "label": {
+            "en": "Key or team (empty: any)",
+            "fr": "Clé ou équipe (vide : toutes)",
+            "de": "Schlüssel oder Team (leer: alle)",
+            "es": "Clave o equipo (vacío: todos)"
+          }
         },
         {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "key": "threshold",
+          "type": "select",
+          "required": false,
+          "label": {
+            "en": "Threshold (empty: any)",
+            "fr": "Seuil (vide : tous)",
+            "de": "Schwelle (leer: alle)",
+            "es": "Umbral (vacío: todos)"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "50",
+              "label": {
+                "en": "50 %",
+                "fr": "50 %",
+                "de": "50 %",
+                "es": "50 %"
+              }
+            },
+            {
+              "value": "80",
+              "label": {
+                "en": "80 %",
+                "fr": "80 %",
+                "de": "80 %",
+                "es": "80 %"
+              }
+            },
+            {
+              "value": "90",
+              "label": {
+                "en": "90 %",
+                "fr": "90 %",
+                "de": "90 %",
+                "es": "90 %"
+              }
+            },
+            {
+              "value": "100",
+              "label": {
+                "en": "100 %",
+                "fr": "100 %",
+                "de": "100 %",
+                "es": "100 %"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Key or team",
+            "fr": "Clé ou équipe",
+            "de": "Schlüssel oder Team",
+            "es": "Clave o equipo"
+          }
+        },
+        {
+          "key": "threshold",
+          "type": "number",
+          "label": {
+            "en": "Threshold (%)",
+            "fr": "Seuil (%)",
+            "de": "Schwelle (%)",
+            "es": "Umbral (%)"
+          }
+        },
+        {
+          "key": "percent",
+          "type": "number",
+          "label": {
+            "en": "Budget used (%)",
+            "fr": "Budget consommé (%)",
+            "de": "Budget verbraucht (%)",
+            "es": "Presupuesto consumido (%)"
+          }
+        },
+        {
+          "key": "spend",
+          "type": "number",
+          "label": {
+            "en": "Spend ($)",
+            "fr": "Dépense ($)",
+            "de": "Ausgaben ($)",
+            "es": "Gasto ($)"
+          }
+        },
+        {
+          "key": "max_budget",
+          "type": "number",
+          "label": {
+            "en": "Max budget ($)",
+            "fr": "Budget max ($)",
+            "de": "Maximales Budget ($)",
+            "es": "Presupuesto máximo ($)"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "get_spend",
+      "label": {
+        "en": "Read LiteLLM spend",
+        "fr": "Lire les dépenses LiteLLM",
+        "de": "LiteLLM-Ausgaben lesen",
+        "es": "Leer los gastos de LiteLLM"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Reads the spend of the proxy now and, for a key or team, its budget: for a message or a condition.",
+        "fr": "Lit maintenant les dépenses du proxy et, pour une clé ou équipe, son budget : pour un message ou une condition.",
+        "de": "Liest jetzt die Ausgaben des Proxys und, für einen Schlüssel oder ein Team, das Budget: für eine Meldung oder Bedingung.",
+        "es": "Lee ahora los gastos del proxy y, para una clave o equipo, su presupuesto: para un mensaje o una condición."
+      },
+      "timeout_seconds": 60,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "required": false,
+          "label": {
+            "en": "Key or team (optional)",
+            "fr": "Clé ou équipe (facultative)",
+            "de": "Schlüssel oder Team (optional)",
+            "es": "Clave o equipo (opcional)"
+          },
+          "description": {
+            "en": "A LiteLLM key or team device added to Gladys.",
+            "fr": "Un appareil clé ou équipe LiteLLM ajouté à Gladys.",
+            "de": "Ein in Gladys angelegtes LiteLLM-Schlüssel- oder Team-Gerät.",
+            "es": "Un dispositivo de clave o equipo de LiteLLM añadido a Gladys."
+          }
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "spend_today",
+          "type": "number",
+          "label": {
+            "en": "Spend today ($)",
+            "fr": "Dépense aujourd'hui ($)",
+            "de": "Ausgaben heute ($)",
+            "es": "Gasto de hoy ($)"
+          }
+        },
+        {
+          "key": "spend_month",
+          "type": "number",
+          "label": {
+            "en": "Spend this month ($)",
+            "fr": "Dépense du mois ($)",
+            "de": "Ausgaben diesen Monat ($)",
+            "es": "Gasto del mes ($)"
+          }
+        },
+        {
+          "key": "spend_30_days",
+          "type": "number",
+          "label": {
+            "en": "Spend, last 30 days ($)",
+            "fr": "Dépense sur 30 jours ($)",
+            "de": "Ausgaben, letzte 30 Tage ($)",
+            "es": "Gasto, últimos 30 días ($)"
+          }
+        },
+        {
+          "key": "spend",
+          "type": "number",
+          "label": {
+            "en": "Spend of the key or team ($)",
+            "fr": "Dépense de la clé ou équipe ($)",
+            "de": "Ausgaben des Schlüssels oder Teams ($)",
+            "es": "Gasto de la clave o equipo ($)"
+          }
+        },
+        {
+          "key": "max_budget",
+          "type": "number",
+          "label": {
+            "en": "Max budget ($)",
+            "fr": "Budget max ($)",
+            "de": "Maximales Budget ($)",
+            "es": "Presupuesto máximo ($)"
+          }
+        },
+        {
+          "key": "remaining",
+          "type": "number",
+          "label": {
+            "en": "Budget left ($)",
+            "fr": "Budget restant ($)",
+            "de": "Restbudget ($)",
+            "es": "Presupuesto restante ($)"
+          }
+        },
+        {
+          "key": "percent",
+          "type": "number",
+          "label": {
+            "en": "Budget used (%)",
+            "fr": "Budget consommé (%)",
+            "de": "Budget verbraucht (%)",
+            "es": "Presupuesto consumido (%)"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "gateway",
+      "label": {
+        "en": "LiteLLM",
+        "fr": "LiteLLM",
+        "de": "LiteLLM",
+        "es": "LiteLLM"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Gateway status, spend today and this month, models down, budgets of keys and teams.",
+        "fr": "État de la passerelle, dépenses du jour et du mois, modèles en panne, budgets.",
+        "de": "Gateway-Status, Ausgaben heute und im Monat, gestörte Modelle, Budgets.",
+        "es": "Estado de la pasarela, gasto de hoy y del mes, modelos con fallos, presupuestos."
+      },
+      "icon": "cpu",
+      "action_timeout_seconds": 60,
+      "settings": [
+        {
+          "key": "budgets",
+          "type": "multi_select",
+          "source": "devices",
+          "required": false,
+          "label": {
+            "en": "Keys and teams (empty: all)",
+            "fr": "Clés et équipes (vide : toutes)",
+            "de": "Schlüssel und Teams (leer: alle)",
+            "es": "Claves y equipos (vacío: todos)"
+          },
+          "description": {
+            "en": "Only the devices added to Gladys can be chosen.",
+            "fr": "Seuls les appareils ajoutés à Gladys se choisissent.",
+            "de": "Nur die in Gladys angelegten Geräte sind wählbar.",
+            "es": "Solo se pueden elegir los dispositivos añadidos a Gladys."
+          }
+        },
+        {
+          "key": "show_spend",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "label": {
+            "en": "Show the spend tiles",
+            "fr": "Afficher les tuiles de dépense",
+            "de": "Ausgaben-Kacheln anzeigen",
+            "es": "Mostrar los mosaicos de gasto"
+          }
+        },
+        {
+          "key": "show_models",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "label": {
+            "en": "Show the models down tile",
+            "fr": "Afficher la tuile des modèles en panne",
+            "de": "Kachel „Gestörte Modelle“ anzeigen",
+            "es": "Mostrar el mosaico de modelos con fallos"
+          }
+        },
+        {
+          "key": "show_budgets",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "label": {
+            "en": "Show the budgets",
+            "fr": "Afficher les budgets",
+            "de": "Budgets anzeigen",
+            "es": "Mostrar los presupuestos"
+          }
+        },
+        {
+          "key": "show_refresh",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "label": {
+            "en": "Show the Refresh button",
+            "fr": "Afficher le bouton Actualiser",
+            "de": "Schaltfläche „Aktualisieren“ anzeigen",
+            "es": "Mostrar el botón Actualizar"
+          }
+        }
+      ]
     }
   ]
 }

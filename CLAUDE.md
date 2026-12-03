@@ -32,15 +32,19 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/app.js                        registers every handler on the SDK (or its fake Gladys)
+src/hub.js                        reads LiteLLM on its own timers, states, scene events, actions
+src/litellm.js                    LiteLLM Proxy admin API client (GET only), error kinds
+src/devices.js                    gateway and key/team devices, external ids
+src/scenes.js                     scene action `get_spend`
+src/widgets.js                    dashboard widget `gateway`
+src/texts.js                      every text sent to Gladys, in en/fr/de/es
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/logs.js                       one log line when a failure starts, one when it ends
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/                             node --test, against the SDK's fake Gladys and an
+                                  in-memory LiteLLM serving real 1.112.1 answers
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +263,29 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## LiteLLM Proxy (vérifié sur LiteLLM 1.112.1, 03/12/2026)
+
+- API d'administration en `GET` seulement, clé en `Authorization: Bearer`. Une clé d'un utilisateur
+  `proxy_admin_viewer` lit tout ce qu'il faut (`/global/spend*`, `/key/list`, `/team/list`, `/health`,
+  `/health/readiness/details`) : c'est elle que la doc recommande, pas la clé maître.
+- Une clé virtuelle simple reçoit **401** (pas 403) avec « Only proxy admin… » / « Only admin users… », et
+  `/key/list` un 403 « not authorized » : `NOT_ADMIN`, distinct d'une clé fausse (401 `token_not_found_in_db`).
+- Sans base (`DATABASE_URL` absent), quatre messages 500 différents selon la route (« No db connected »,
+  « Prisma Client is not initialized », « Database not connected », « DB not connected… ») : `NO_DATABASE`, qui
+  laisse l'appareil passerelle en ligne avec version et modèles.
+- `/global/spend` n'est **pas** un total depuis l'origine : c'est la somme de la vue `MonthlyGlobalSpend`, les
+  30 derniers jours (jours UTC). `/global/spend/logs` donne ces jours un par un : jour et mois en sont tirés.
+- La version n'est plus dans `/health/readiness` public (seulement `status`, `db`) : `/health/readiness/details`
+  (admin).
+- **`GET /health` appelle chaque modèle** (coût réel), sauf `background_health_checks: true` sur le proxy : minuteur
+  séparé, une heure par défaut, désactivable. Les entrées ont `model` (modèle du fournisseur) et `model_id`,
+  pas le `model_name` : le relier par `/model/info`.
+- LiteLLM écrit les dépenses par lots (environ une minute après la requête) : un seuil de budget franchi
+  n'apparaît qu'à la lecture suivante.
+- `/key/list` est paginé (`page`, `size`, `total_pages`) ; `return_full_object=true` pour avoir `spend` et
+  `max_budget`. Le `token` est l'empreinte de la clé, jamais la clé : l'identifiant externe en garde 16
+  caractères.
+- Test réel : `litellm[proxy]` exige Python ≥ 3.11 (`asyncio.timeout`) et `prisma` 0.11.0 (la 0.15 n'a plus
+  `prisma.builder`), avec `prisma[node]` pour `prisma generate`. Un modèle `mock_response` coûte au tarif du
+  modèle simulé.
