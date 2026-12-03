@@ -93,6 +93,9 @@ export class LiteLlmHub {
     this.timer = null;
     this.healthTimer = null;
     this.stopped = false;
+    // Bumped at every (re)configuration: a read or a health check started
+    // before it is dropped, never mixed into the new proxy's readings.
+    this.generation = 0;
   }
 
   resetReadings() {
@@ -114,6 +117,8 @@ export class LiteLlmHub {
     this.notFound = [];
     this.serverError = null;
     this.noDatabase = false;
+    /** @type {object[]} scene events found by a read, fired once its states are out */
+    this.pendingEvents = [];
     // Health: the last result (null before the first one), and the health of
     // every deployment, kept across readings for the transitions.
     this.health = null;
@@ -149,18 +154,25 @@ export class LiteLlmHub {
         ? new LiteLlmClient({ url: config.url, key: config.key, fetch: this.fetch })
         : null;
     // Another proxy: its deployments are not the ones of the previous one.
+    const sameProxy = previous.url === config.url && previous.key === config.key;
     if (previous.url !== config.url) {
       this.healthById.clear();
       this.lastPercents.clear();
     }
+    // The same proxy keeps its last health check: a new one calls every
+    // model (a cost), not worth paying for a language change or a restart
+    // of Gladys.
+    const health = sameProxy ? this.health : null;
+    this.generation += 1;
     this.resetReadings();
+    this.health = health;
     this.discoverySignature = null;
     if (this.client) {
       logger.info(`LiteLLM at ${config.url}`);
     }
     try {
       await this.pollAll();
-      if (this.client && config.healthIntervalMs > 0) {
+      if (this.client && config.healthIntervalMs > 0 && this.health === null) {
         await this.checkHealth();
       }
     } finally {
@@ -269,15 +281,26 @@ export class LiteLlmHub {
       return;
     }
     const before = JSON.stringify(this.widgetSignature());
+    const generation = this.generation;
+    let error = null;
     try {
-      await this.read();
-      this.setServerError(null);
+      await this.read(generation);
     } catch (err) {
-      this.setServerError(asLiteLlmError(err));
+      error = asLiteLlmError(err);
     }
+    // Reconfigured meanwhile: this read belongs to the previous proxy.
+    if (generation !== this.generation) return;
+    this.setServerError(error);
     await this.publishStatus();
     await this.rediscover();
     await this.publishStates();
+    // The scene events after the states: a scene reading the device sees
+    // the new value.
+    const events = this.pendingEvents;
+    this.pendingEvents = [];
+    for (const event of events) {
+      await this.event(TRIGGERS.BUDGET_THRESHOLD, event);
+    }
     if (JSON.stringify(this.widgetSignature()) !== before) {
       this.gladys.requestWidgetRefresh(WIDGET_KEY);
     }
@@ -285,8 +308,9 @@ export class LiteLlmHub {
 
   /** What the widget shows, to ask for a refresh only when it changes. */
   widgetSignature() {
+    const { at, ...gateway } = this.gateway; // eslint-disable-line no-unused-vars
     return [
-      this.gateway,
+      gateway,
       this.serverError,
       this.noDatabase,
       this.health && [this.health.healthy, this.health.unhealthy],
@@ -294,17 +318,18 @@ export class LiteLlmHub {
     ];
   }
 
-  async read() {
+  async read(generation) {
     const gateway = this.gateway;
+    const client = this.client;
     try {
-      await this.client.alive();
+      await client.alive();
     } catch (err) {
       gateway.online = false;
       throw err;
     }
     gateway.online = true;
-    gateway.version = await this.client.version();
-    gateway.models = await this.client.models();
+    gateway.version = await client.version();
+    gateway.models = await client.models();
     gateway.at = this.now();
     let noDatabase = false;
     // Spend, keys and teams need the database of the proxy: without one,
@@ -318,8 +343,8 @@ export class LiteLlmHub {
         return null;
       }
     };
-    const days = await optional(() => this.client.dailySpend());
-    const spend30Days = await optional(() => this.client.spend30Days());
+    const days = await optional(() => client.dailySpend());
+    const spend30Days = await optional(() => client.spend30Days());
     if (days !== null) {
       const today = utcDay(this.now());
       const month = today.slice(0, 7);
@@ -328,8 +353,9 @@ export class LiteLlmHub {
       gateway.spendMonth = roundAmount(sum(days.filter((entry) => entry.date.startsWith(month))));
     }
     if (spend30Days !== null) gateway.spend30Days = roundAmount(spend30Days);
-    const keys = await optional(() => this.client.keys());
-    const teams = await optional(() => this.client.teams());
+    const keys = await optional(() => client.keys());
+    const teams = await optional(() => client.teams());
+    if (generation !== this.generation) return;
     if (noDatabase !== this.noDatabase) {
       if (noDatabase) logger.warn('LiteLLM has no database: no spend, keys or teams');
       this.noDatabase = noDatabase;
@@ -337,7 +363,7 @@ export class LiteLlmHub {
     if (keys !== null && teams !== null) {
       this.keyCount = keys.length;
       this.teamCount = teams.length;
-      await this.updateFollowed(keys, teams);
+      this.updateFollowed(keys, teams);
     }
   }
 
@@ -378,10 +404,18 @@ export class LiteLlmHub {
         if (matchingTeams.length + matchingKeys.length === 0) notFound.push(entry);
       }
     }
+    if (items.length > MAX_FOLLOWED) {
+      this.failures.fail(
+        'too-many',
+        `${items.length} keys and teams to follow: only the first ${MAX_FOLLOWED} are`,
+      );
+    } else {
+      this.failures.recover('too-many');
+    }
     return { items: items.slice(0, MAX_FOLLOWED), notFound };
   }
 
-  async updateFollowed(keys, teams) {
+  updateFollowed(keys, teams) {
     const { items, notFound } = this.resolveFollowed(keys, teams);
     const missing = notFound.join(', ');
     if (missing) {
@@ -394,13 +428,17 @@ export class LiteLlmHub {
     for (const item of items) {
       const key = itemKey(item.type, platformIdOf(item.type, item.id));
       followed.set(key, item);
-      await this.checkThresholds(key, item);
+      this.checkThresholds(key, item);
     }
     this.followed = followed;
+    // A key or team no longer followed starts again from its next reading.
+    for (const key of this.lastPercents.keys()) {
+      if (!followed.has(key)) this.lastPercents.delete(key);
+    }
   }
 
   /** "Budget threshold reached": once per crossing, upwards, never at the first read. */
-  async checkThresholds(key, item) {
+  checkThresholds(key, item) {
     const percent = usedPercent(item.spend, item.maxBudget);
     const previous = this.lastPercents.get(key);
     if (percent === null) {
@@ -412,9 +450,10 @@ export class LiteLlmHub {
     for (const threshold of THRESHOLDS) {
       if (previous < threshold && percent >= threshold) {
         logger.info(`${budgetLabel(item)}: ${threshold} % of the budget reached`);
-        await this.event(TRIGGERS.BUDGET_THRESHOLD, {
+        this.pendingEvents.push({
           device: deviceIds(this.gladys, item.type, item.id).device,
-          threshold,
+          // A string, like the options of the trigger's `select` filter.
+          threshold: String(threshold),
           name: budgetLabel(item),
           spend: roundAmount(item.spend),
           max_budget: roundAmount(item.maxBudget),
@@ -446,11 +485,14 @@ export class LiteLlmHub {
   checkHealth() {
     return this.exclusive(async () => {
       if (!this.client || this.stopped || this.serverError) return;
+      const generation = this.generation;
       let endpoints;
       try {
         endpoints = await this.client.health();
+        if (generation !== this.generation) return;
         this.failures.recover('health', 'The health check of the models works again');
       } catch (err) {
+        if (generation !== this.generation) return;
         this.failures.fail('health', `Health check of the models: ${asLiteLlmError(err).message}`);
         return;
       }

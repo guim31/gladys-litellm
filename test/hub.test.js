@@ -160,13 +160,13 @@ test('"budget threshold reached" fires once per crossing, never at the first rea
   assert.deepEqual(
     world.fake.sceneEvents.map((event) => [event.key, event.data.threshold]),
     [
-      [TRIGGERS.BUDGET_THRESHOLD, 50],
-      [TRIGGERS.BUDGET_THRESHOLD, 80],
+      [TRIGGERS.BUDGET_THRESHOLD, '50'],
+      [TRIGGERS.BUDGET_THRESHOLD, '80'],
     ],
   );
   assert.deepEqual(world.fake.sceneEvents[1].data, {
     device: deviceIds(world.gladys, DEVICE_TYPES.TEAM, team.team_id).device,
-    threshold: 80,
+    threshold: '80',
     name: 'Family',
     spend: 0.0017,
     max_budget: 0.002,
@@ -177,7 +177,7 @@ test('"budget threshold reached" fires once per crossing, never at the first rea
   await world.hub.pollAll();
   assert.deepEqual(
     world.fake.sceneEvents.slice(2).map((event) => event.data.threshold),
-    [90, 100],
+    ['90', '100'],
   );
   // The budget resets: crossing again fires again.
   team.spend = 0;
@@ -186,7 +186,7 @@ test('"budget threshold reached" fires once per crossing, never at the first rea
   await world.hub.pollAll();
   assert.deepEqual(
     world.fake.sceneEvents.slice(4).map((event) => event.data.threshold),
-    [50],
+    ['50'],
   );
 });
 
@@ -370,4 +370,72 @@ test('the share used of a budget', () => {
   assert.equal(usedPercent(1, null), null);
   assert.equal(usedPercent(0, 0), 0);
   assert.equal(usedPercent(500, 1), 1000);
+});
+
+test('the budget event comes after the new states, so a scene reads the new value', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  await createDevices(world);
+  const team = deviceIds(world.gladys, DEVICE_TYPES.TEAM, world.lite.team('Family').team_id);
+  let seen = null;
+  const publish = world.gladys.publishSceneEvent.bind(world.gladys);
+  t.mock.method(world.gladys, 'publishSceneEvent', async (key, data) => {
+    seen = world.fake.lastState(team.feature('used'));
+    return publish(key, data);
+  });
+  world.lite.team('Family').spend = 0.0011;
+  await world.hub.pollAll();
+  assert.equal(seen, 55);
+});
+
+test('a reconfiguration of the same proxy does not pay for a new health check', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  const checks = () => world.lite.state.requests.filter((path) => path === '/health').length;
+  assert.equal(checks(), 1);
+  await world.fake.configUpdated({ ...BASE_CONFIG, language: 'en' });
+  assert.equal(checks(), 1);
+  assert.equal(world.hub.health.unhealthy, 1);
+  await world.fake.configUpdated({ ...BASE_CONFIG, url: 'http://192.0.2.10:4000/ui' });
+  assert.equal(checks(), 1, 'same address once normalized');
+});
+
+test('a read or a health check started before a reconfiguration is dropped', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const fetch = world.lite.fetch;
+  world.hub.fetch = undefined;
+  world.hub.client.fetch = async (input, init) => {
+    if (new URL(input).pathname === '/health') await gate;
+    return fetch(input, init);
+  };
+  world.lite.setHealth('mock-gpt', false);
+  const check = world.hub.checkHealth();
+  // Reconfigured to a proxy that is down, while the check is still waiting.
+  world.lite.state.down = true;
+  const reconfigured = world.fake.configUpdated({ ...BASE_CONFIG, url: 'http://192.0.2.11:4000' });
+  release();
+  await check;
+  await reconfigured;
+  assert.equal(world.fake.sceneEvents.length, 0, 'no event of the old proxy');
+  assert.equal(world.hub.gateway.online, false);
+  assert.equal(world.hub.health, null);
+});
+
+test('the widget is asked to refresh only when what it shows changes', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  const refreshes = () => world.fake.widgetRefreshes.length;
+  const before = refreshes();
+  world.clock.now += 60_000;
+  await world.hub.pollAll();
+  await world.hub.pollAll();
+  assert.equal(refreshes(), before);
+  world.lite.team('Family').spend = 0.001;
+  await world.hub.pollAll();
+  assert.equal(refreshes(), before + 1);
 });
