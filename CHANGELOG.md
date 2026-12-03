@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
 ### Added
 
 - LiteLLM Proxy supervision in Gladys (address and admin key): a gateway device
@@ -25,4 +27,5 @@ the notes of the version's GitHub Release.
 - "Test the connection" in the configuration.
 - Texts and documentation in English, French, German and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-litellm/commits/main
+[Unreleased]: https://github.com/guim31/gladys-litellm/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-litellm/releases/tag/v1.0.0
